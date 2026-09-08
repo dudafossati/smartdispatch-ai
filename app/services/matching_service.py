@@ -1,10 +1,13 @@
-﻿import math
+﻿import logging
+import math
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.job import Job, JobStatus
 from app.models.technician import Technician, TechnicianStatus
+
+logger = logging.getLogger(__name__)
 
 
 def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -39,6 +42,7 @@ async def find_closest_available_technician(db: AsyncSession, job: Job) -> Techn
 async def auto_assign_job(db: AsyncSession, job: Job) -> Job | None:
     technician = await find_closest_available_technician(db, job)
     if technician is None:
+        logger.warning(f"No available technician found for job {job.id}")
         return None
 
     job.technician_id = technician.id
@@ -47,6 +51,7 @@ async def auto_assign_job(db: AsyncSession, job: Job) -> Job | None:
 
     await db.commit()
     await db.refresh(job)
+    logger.info(f"Job {job.id} assigned to technician {technician.id} ({technician.name})")
     return job
 
 
@@ -73,6 +78,7 @@ async def complete_job(db: AsyncSession, job: Job) -> Job:
 
     await db.commit()
     await db.refresh(job)
+    logger.info(f"Job {job.id} completed, technician {job.technician_id} now available")
     return job
 
 
@@ -89,4 +95,5 @@ async def cancel_job(db: AsyncSession, job: Job) -> Job:
 
     await db.commit()
     await db.refresh(job)
+    logger.info(f"Job {job.id} cancelled")
     return job
