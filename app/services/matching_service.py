@@ -48,3 +48,45 @@ async def auto_assign_job(db: AsyncSession, job: Job) -> Job | None:
     await db.commit()
     await db.refresh(job)
     return job
+
+
+async def start_job(db: AsyncSession, job: Job) -> Job:
+    if job.status != JobStatus.ASSIGNED:
+        raise ValueError("Job must be assigned before it can be started")
+
+    job.status = JobStatus.IN_PROGRESS
+
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+async def complete_job(db: AsyncSession, job: Job) -> Job:
+    if job.status != JobStatus.IN_PROGRESS:
+        raise ValueError("Job must be in progress before it can be completed")
+
+    job.status = JobStatus.COMPLETED
+
+    if job.technician_id is not None:
+        technician = await db.get(Technician, job.technician_id)
+        technician.status = TechnicianStatus.AVAILABLE
+
+    await db.commit()
+    await db.refresh(job)
+    return job
+
+
+async def cancel_job(db: AsyncSession, job: Job) -> Job:
+    if job.status in (JobStatus.COMPLETED, JobStatus.CANCELLED):
+        raise ValueError("Job is already completed or cancelled")
+
+    job.status = JobStatus.CANCELLED
+
+    if job.technician_id is not None:
+        technician = await db.get(Technician, job.technician_id)
+        if technician.status == TechnicianStatus.BUSY:
+            technician.status = TechnicianStatus.AVAILABLE
+
+    await db.commit()
+    await db.refresh(job)
+    return job
