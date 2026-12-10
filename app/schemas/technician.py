@@ -1,13 +1,13 @@
-﻿from pydantic import BaseModel, ConfigDict
+﻿from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.technician import TechnicianStatus
 
 
 class TechnicianCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=255)
     skills: list[str]
-    latitude: float
-    longitude: float
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
 
 
 class TechnicianRead(BaseModel):
